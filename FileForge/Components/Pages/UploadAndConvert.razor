@@ -1,0 +1,91 @@
+﻿@page "/upload"
+
+@using FileForge.Core.Core.Models
+@using FileForge.Core.Core.Interfaces
+@using FileForge.infrastructure.Infrastructure.Services
+
+@inject IConversionOrchestrator Orchestrator
+@inject IFileDialogService FileDlg
+
+<div class="ff-card">
+    <h3>Convierte tu archivo</h3>
+
+    <div class="ff-row">
+        <button class="ff-btn" @onclick="PickFile">Seleccionar archivo</button>
+        <span>@(_pickedName ?? "Ningún archivo")</span>
+    </div>
+
+    <div class="ff-row">
+        <label>Formato destino:</label>
+        <select @bind="_targetFormat">
+            <option value="png">PNG</option>
+            <option value="jpg">JPG</option>
+            <option value="pdf">PDF</option>
+            <option value="mp3">MP3</option>
+            <option value="mp4">MP4</option>
+            <!-- Añade más según v1.0 -->
+        </select>
+        <button class="ff-btn primary" @onclick="Convert" disabled="@(_inputPath is null)">Convertir</button>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_status))
+    {
+        <p>@_status</p>
+    }
+
+    @if (_lastOutput is not null)
+    {
+        <div class="ff-row">
+            <span>Salida: @_lastOutput</span>
+            <button class="ff-btn" @onclick="SaveAs">Guardar como…</button>
+        </div>
+    }
+</div>
+
+@code {
+    string? _inputPath;
+    string? _pickedName;
+    string _targetFormat = "png";
+    string _status = "";
+    string? _lastOutput;
+
+    async Task PickFile()
+    {
+        _status = "Seleccionando archivo…";
+        _lastOutput = null;
+        var picked = await FileDlg.PickToTempAsync();
+        if (picked is null) { _status = "Cancelado."; return; }
+
+        _inputPath = picked;
+        _pickedName = Path.GetFileName(picked);
+        _status = $"Archivo listo: {_pickedName}";
+    }
+
+    async Task Convert()
+    {
+        if (_inputPath is null) return;
+
+        _status = "Convirtiendo…";
+        _lastOutput = null;
+
+        var req = new ConversionRequest(_inputPath, _targetFormat);
+        var res = await Orchestrator.RunAsync(req);
+
+        if (res.Success)
+        {
+            _lastOutput = res.OutputPath!;
+            _status = $"✔ Listo: {Path.GetFileName(_lastOutput)}";
+        }
+        else
+        {
+            _status = $"❌ Error: {res.ErrorCode} – {res.Message}";
+        }
+    }
+
+    async Task SaveAs()
+    {
+        if (_lastOutput is null) return;
+        var ok = await FileDlg.SaveAsAsync(_lastOutput, Path.GetFileName(_lastOutput));
+        _status = ok ? "Archivo guardado." : "No se pudo guardar.";
+    }
+}
