@@ -16,7 +16,8 @@ public sealed class FormatProbe : IFormatProbe
         {
             using var fs = File.OpenRead(path);
             Span<byte> head = stackalloc byte[16];
-            fs.Read(head);
+            var bytesRead = fs.Read(head);
+            head = head[..bytesRead];
 
             // PDF: "%PDF"
             if (head.Length >= 4 && head[0] == (byte)'%' && head[1] == (byte)'P' && head[2] == (byte)'D' && head[3] == (byte)'F')
@@ -68,11 +69,12 @@ public sealed class FormatProbe : IFormatProbe
                 return "mp3";
 
             // MP4/MOV: "ftyp"
-            if (Encoding.ASCII.GetString(head.Slice(4, 4)) == "ftyp")
+            if (head.Length >= 12 && Encoding.ASCII.GetString(head.Slice(4, 4)) == "ftyp")
             {
                 var brand = Encoding.ASCII.GetString(head.Slice(8, 4));
                 // heurística simple
-                if (brand.Contains("qt")) return "mov";
+                if (brand.Contains("qt", StringComparison.OrdinalIgnoreCase)) return "mov";
+                if (brand.StartsWith("M4A", StringComparison.OrdinalIgnoreCase)) return "m4a";
                 return "mp4";
             }
 

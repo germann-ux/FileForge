@@ -20,30 +20,23 @@ namespace FileForge.infrastructure.Process.CrossPlatform;
 /// </summary>
 public sealed class PngToJpgProcess : IConversionProcess<PngToJpgSettingsDTO>
 {
-    private readonly ISettingsFactory _settingsFactory;
+    private readonly IConversionSettingsRegistry _settingsRegistry;
     private readonly IPlatformDetector _platformDetector;
-    public PngToJpgProcess(ISettingsFactory settingsFactory, IPlatformDetector platformDetector)
+
+    public PngToJpgProcess(IConversionSettingsRegistry settingsRegistry, IPlatformDetector platformDetector)
     {
-        _settingsFactory = settingsFactory;
+        _settingsRegistry = settingsRegistry;
         _platformDetector = platformDetector;
     }
 
     public string ProcessKey => "image/png->image/jpeg";
-
-    public bool CanHandle(string sourceFormat, string targetFormat) =>
-        sourceFormat.Equals("png", StringComparison.OrdinalIgnoreCase) &&
-       (targetFormat.Equals("jpg", StringComparison.OrdinalIgnoreCase) ||
-        targetFormat.Equals("jpeg", StringComparison.OrdinalIgnoreCase));
-
-    public PngToJpgSettingsDTO GetDefaults(PlatformId platform) => new();
-    public void Validate(PngToJpgSettingsDTO settings, PlatformId platform) => settings.Clamp();
 
     // --- CONTRATO NO GENÉRICO ---
     public async Task<ConversionResult> ConvertAsync(ConversionRequest request, CancellationToken ct = default)
     {
         var plataforma = _platformDetector.Current; 
         // 1) Obtener settings (defaults → stub → overrides → clamp)
-        var settings = _settingsFactory.GetFor<PngToJpgSettingsDTO>(
+        var settings = _settingsRegistry.GetFor<PngToJpgSettingsDTO>(
             processKey: ProcessKey,
             platform: plataforma,            // o el que toque
             overrides: request.Overrides             // si pasas overrides desde el orquestador
@@ -90,15 +83,15 @@ public sealed class PngToJpgProcess : IConversionProcess<PngToJpgSettingsDTO>
             var encoder = new JpegEncoder { Quality = settings.Quality };
             await image.SaveAsJpegAsync(outPath, encoder, ct);
 
-            return new ConversionResult(true, outPath, null, "OK");
+            return ConversionResult.Successful(outPath, "OK");
         }
         catch (OperationCanceledException)
         {
-            return new(false, null, ErrorCodes.Unknown, "Operation canceled.");
+            return ConversionResult.Failure(ErrorCodes.Unknown, "Operation canceled.");
         }
         catch (Exception ex)
         {
-            return new(false, null, ErrorCodes.AdapterFailure, ex.Message);
+            return ConversionResult.Failure(ErrorCodes.AdapterFailure, ex.Message);
         }
     }
 

@@ -73,10 +73,7 @@ public class ConversionProcessSelectorTests
 
         public ConversionExecutionDescriptor Execution { get; }
 
-        public bool CanHandle(string sourceFormat, string targetFormat) =>
-            ConversionCapability.FromProcessKey(ProcessKey).Matches(sourceFormat, targetFormat);
-
         public Task<ConversionResult> ConvertAsync(ConversionRequest request, CancellationToken ct = default) =>
-            Task.FromResult(new ConversionResult(true, request.InputPath));
+            Task.FromResult(ConversionResult.Successful(request.InputPath));
     }
 }

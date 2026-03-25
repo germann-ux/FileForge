@@ -1,21 +1,21 @@
-#if WINDOWS
 using ImageMagick;
 
-namespace FileForge.Process.WindowsExtended;
+namespace FileForge.Infrastructure.Windows.Processes;
 
 internal static class WindowsProcessPathHelper
 {
     public static string EnsureUniquePath(string path)
     {
-        if (!File.Exists(path)) return path;
+        if (!File.Exists(path))
+            return path;
 
-        var dir = Path.GetDirectoryName(path)!;
+        var directory = Path.GetDirectoryName(path)!;
         var name = Path.GetFileNameWithoutExtension(path);
-        var ext = Path.GetExtension(path);
+        var extension = Path.GetExtension(path);
 
-        for (int i = 1; ; i++)
+        for (var index = 1; ; index++)
         {
-            var candidate = Path.Combine(dir, $"{name} ({i}){ext}");
+            var candidate = Path.Combine(directory, $"{name} ({index}){extension}");
             if (!File.Exists(candidate))
                 return candidate;
         }
@@ -36,4 +36,3 @@ internal static class WindowsProcessPathHelper
         }
     }
 }
-#endif

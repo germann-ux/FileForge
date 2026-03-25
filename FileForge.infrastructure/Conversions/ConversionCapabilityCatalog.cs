@@ -14,7 +14,7 @@ public sealed class ConversionCapabilityCatalog : IConversionCapabilityCatalog
         _capabilities = processes
             .Where(p => p.Execution.Supports(platformDetector.Current))
             .Select(p => p.Capability)
-            .DistinctBy(c => c.ProcessKey)
+            .DistinctBy(c => $"{c.SourceFormat}->{c.TargetFormat}")
             .OrderBy(c => c.SourceFormat)
             .ThenBy(c => c.TargetFormat)
             .ToArray();

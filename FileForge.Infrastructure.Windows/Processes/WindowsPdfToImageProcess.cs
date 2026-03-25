@@ -1,4 +1,3 @@
-#if WINDOWS
 using FileForge.Core.Core.Capabilities;
 using FileForge.Core.Core.Interfaces;
 using FileForge.Core.Core.Models;
@@ -7,23 +6,20 @@ using FileForge.Core.Core.Settings.DocumentsProcess;
 using PdfiumViewer;
 using System.Drawing.Imaging;
 
-namespace FileForge.Process.WindowsExtended;
+namespace FileForge.Infrastructure.Windows.Processes;
 
 public sealed class WindowsPdfToImageProcess : IConversionProcess<PdfToImageSettingsDTO>
 {
-    private readonly string _targetFormat;
-    private readonly ISettingsFactory _settingsFactory;
+    private readonly IConversionSettingsRegistry _settingsRegistry;
     private readonly IPlatformDetector _platformDetector;
 
     public WindowsPdfToImageProcess(
-        string targetFormat,
         string processKey,
-        ISettingsFactory settingsFactory,
+        IConversionSettingsRegistry settingsRegistry,
         IPlatformDetector platformDetector)
     {
-        _targetFormat = ConversionCapability.NormalizeFormat(targetFormat);
         ProcessKey = processKey;
-        _settingsFactory = settingsFactory;
+        _settingsRegistry = settingsRegistry;
         _platformDetector = platformDetector;
     }
 
@@ -32,27 +28,20 @@ public sealed class WindowsPdfToImageProcess : IConversionProcess<PdfToImageSett
     public ConversionExecutionDescriptor Execution =>
         ConversionExecutionDescriptor.WindowsExtended(ProcessKey, ConversionBackendKind.Pdfium);
 
-    public bool CanHandle(string sourceFormat, string targetFormat) =>
-        ConversionCapability.NormalizeFormat(sourceFormat) == "pdf" &&
-        ConversionCapability.NormalizeFormat(targetFormat) == _targetFormat;
-
-    public PdfToImageSettingsDTO GetDefaults(PlatformId platform) => new();
-
-    public void Validate(PdfToImageSettingsDTO settings, PlatformId platform) => settings.Clamp();
-
     public async Task<ConversionResult> ConvertAsync(ConversionRequest request, CancellationToken ct = default)
     {
-        var settings = _settingsFactory.GetFor<PdfToImageSettingsDTO>(ProcessKey, _platformDetector.Current, request.Overrides);
+        var settings = _settingsRegistry.GetFor<PdfToImageSettingsDTO>(ProcessKey, _platformDetector.Current, request.Overrides);
 
         try
         {
+            var targetFormat = ConversionCapability.FromProcessKey(ProcessKey).TargetFormat;
             var workDir = Path.GetDirectoryName(request.InputPath)!;
             var fileNameNoExt = Path.GetFileNameWithoutExtension(request.InputPath);
             var producedPaths = new List<string>();
 
             using var document = PdfDocument.Load(request.InputPath);
 
-            for (int pageIndex = 0; pageIndex < document.PageCount; pageIndex++)
+            for (var pageIndex = 0; pageIndex < document.PageCount; pageIndex++)
             {
                 ct.ThrowIfCancellationRequested();
 
@@ -60,13 +49,13 @@ public sealed class WindowsPdfToImageProcess : IConversionProcess<PdfToImageSett
                 var width = Math.Max(1, (int)Math.Ceiling(pageSize.Width * settings.Dpi / 72f));
                 var height = Math.Max(1, (int)Math.Ceiling(pageSize.Height * settings.Dpi / 72f));
                 var outPath = WindowsProcessPathHelper.EnsureUniquePath(
-                    Path.Combine(workDir, $"{fileNameNoExt}_page_{pageIndex + 1:D3}.{_targetFormat}"));
+                    Path.Combine(workDir, $"{fileNameNoExt}_page_{pageIndex + 1:D3}.{targetFormat}"));
 
                 using var image = document.Render(pageIndex, width, height, settings.Dpi, settings.Dpi, true);
 
                 await Task.Run(() =>
                 {
-                    if (_targetFormat == "png")
+                    if (targetFormat == "png")
                     {
                         image.Save(outPath, System.Drawing.Imaging.ImageFormat.Png);
                         return;
@@ -81,21 +70,17 @@ public sealed class WindowsPdfToImageProcess : IConversionProcess<PdfToImageSett
                 producedPaths.Add(outPath);
             }
 
-            return new ConversionResult(
-                true,
-                producedPaths.FirstOrDefault(),
-                null,
-                $"Generadas {producedPaths.Count} páginas.",
-                producedPaths);
+            return ConversionResult.Successful(
+                producedPaths,
+                $"Generadas {producedPaths.Count} páginas.");
         }
         catch (OperationCanceledException)
         {
-            return new(false, null, ErrorCodes.Unknown, "Operation canceled.");
+            return ConversionResult.Failure(ErrorCodes.Unknown, "Operation canceled.");
         }
         catch (Exception ex)
         {
-            return new(false, null, ErrorCodes.AdapterFailure, ex.Message);
+            return ConversionResult.Failure(ErrorCodes.AdapterFailure, ex.Message);
         }
     }
 }
-#endif

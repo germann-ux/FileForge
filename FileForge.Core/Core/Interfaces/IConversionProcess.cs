@@ -12,6 +12,5 @@ public interface IConversionProcess
         platforms: Capability.Platforms,
         requiresNative: Capability.RequiresNative);
     string ProcessKey { get; }
-    bool CanHandle(string sourceFormat, string targetFormat);
     Task<ConversionResult> ConvertAsync(ConversionRequest request, CancellationToken ct = default);
 }

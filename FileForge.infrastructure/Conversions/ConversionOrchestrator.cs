@@ -25,7 +25,7 @@ public sealed class ConversionOrchestrator : IConversionOrchestrator
     public async Task<ConversionResult> RunAsync(ConversionRequest request, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(request.InputPath) || !File.Exists(request.InputPath))
-            return new(false, null, ErrorCodes.Unknown, "Input file not found.");
+            return ConversionResult.Failure(ErrorCodes.Unknown, "Input file not found.");
 
         // Detectar formato real (por magic numbers; extensión es fallback)
         var srcFormat = _probe.DetectFormat(request.InputPath).ToLowerInvariant();
@@ -34,7 +34,7 @@ public sealed class ConversionOrchestrator : IConversionOrchestrator
         // Elegir el proceso compatible
         var proc = _selector.Select(srcFormat, dstFormat);
         if (proc is null)
-            return new(false, null, ErrorCodes.UnsupportedFormat, $"{srcFormat} → {dstFormat}");
+            return ConversionResult.Failure(ErrorCodes.UnsupportedFormat, $"{srcFormat} → {dstFormat}");
 
         // Aislar en un scope de trabajo
         await using var scope = await _fileStore.CreateJobScopeAsync(request.InputPath, dstFormat, ct);
@@ -46,33 +46,38 @@ public sealed class ConversionOrchestrator : IConversionOrchestrator
 
             // Ejecutar conversión
             var result = await proc.ConvertAsync(scopedReq, ct);
+            if (!result.Success)
+                return result with { ErrorCode = result.ErrorCode ?? ErrorCodes.AdapterFailure };
 
-            var producedPaths = (result.OutputPaths ?? [])
+            var producedPaths = result.OutputPaths
                 .Where(path => !string.IsNullOrWhiteSpace(path))
                 .ToArray();
 
-            if (producedPaths.Length == 0 && !string.IsNullOrWhiteSpace(result.OutputPath))
-                producedPaths = [result.OutputPath];
-
-            if (!result.Success || producedPaths.Length == 0)
-                return result with { ErrorCode = result.ErrorCode ?? ErrorCodes.AdapterFailure };
+            if (producedPaths.Length == 0)
+            {
+                return result with
+                {
+                    Success = false,
+                    ErrorCode = result.ErrorCode ?? ErrorCodes.AdapterFailure,
+                    Message = result.Message ?? "The adapter completed without outputs."
+                };
+            }
 
             // Mover/renombrar a salida final
             var finalized = scope.FinalizeOutputs(producedPaths);
             return result with
             {
-                OutputPath = finalized.FirstOrDefault(),
                 OutputPaths = finalized,
                 Success = true
             };
         }
         catch (OperationCanceledException)
         {
-            return new(false, null, ErrorCodes.Unknown, "Operation canceled.");
+            return ConversionResult.Failure(ErrorCodes.Unknown, "Operation canceled.");
         }
         catch (Exception ex)
         {
-            return new(false, null, ErrorCodes.AdapterFailure, ex.Message);
+            return ConversionResult.Failure(ErrorCodes.AdapterFailure, ex.Message);
         }
         // Scope se limpia en Dispose/DisposeAsync
     }

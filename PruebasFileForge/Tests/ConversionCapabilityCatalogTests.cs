@@ -14,9 +14,9 @@ public class ConversionCapabilityCatalogTests
     {
         var processes = new IConversionProcess[]
         {
-            new PngToJpgProcess(new SettingsFactory(), new TestPlatformDetector(PlatformId.Windows)),
-            new PngToWebP(new SettingsFactory(), new TestPlatformDetector(PlatformId.Windows)),
-            new JpgToPngProcess(new SettingsFactory(), new TestPlatformDetector(PlatformId.Windows))
+            new PngToJpgProcess(TestHelpers.CreateSettingsRegistry(), new TestPlatformDetector(PlatformId.Windows)),
+            new PngToWebP(TestHelpers.CreateSettingsRegistry(), new TestPlatformDetector(PlatformId.Windows)),
+            new JpgToPngProcess(TestHelpers.CreateSettingsRegistry(), new TestPlatformDetector(PlatformId.Windows))
         };
 
         var catalog = new ConversionCapabilityCatalog(processes, new TestPlatformDetector(PlatformId.Windows));
@@ -62,10 +62,7 @@ public class ConversionCapabilityCatalogTests
 
         public ConversionExecutionDescriptor Execution { get; }
 
-        public bool CanHandle(string sourceFormat, string targetFormat) =>
-            ConversionCapability.FromProcessKey(ProcessKey).Matches(sourceFormat, targetFormat);
-
         public Task<ConversionResult> ConvertAsync(ConversionRequest request, CancellationToken ct = default) =>
-            Task.FromResult(new ConversionResult(true, request.InputPath));
+            Task.FromResult(ConversionResult.Successful(request.InputPath));
     }
 }

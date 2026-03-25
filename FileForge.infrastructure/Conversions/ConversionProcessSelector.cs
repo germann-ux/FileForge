@@ -24,9 +24,11 @@ public sealed class ConversionProcessSelector : IConversionProcessSelector
 
         return _processes
             .Where(p => p.Execution.Supports(_currentPlatform))
-            .Where(p => p.CanHandle(normalizedSource, normalizedTarget))
-            .OrderByDescending(p => p.Execution.Priority)
-            .ThenByDescending(p => p.Execution.Profile)
+            .Where(p => p.Capability.Matches(normalizedSource, normalizedTarget))
+            .OrderByDescending(p =>
+                p.Execution.Profile == ConversionProfile.WindowsExtended &&
+                _currentPlatform == PlatformId.Windows)
+            .ThenByDescending(p => p.Execution.Priority)
             .FirstOrDefault();
     }
 }

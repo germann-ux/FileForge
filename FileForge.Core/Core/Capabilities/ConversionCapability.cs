@@ -1,3 +1,4 @@
+using FileForge.Core.Core.Formats;
 using FileForge.Core.Core.Settings;
 
 namespace FileForge.Core.Core.Capabilities;
@@ -16,8 +17,8 @@ public sealed record ConversionCapability(
         Platforms.Contains(platform);
 
     public bool Matches(string sourceFormat, string targetFormat) =>
-        NormalizeFormat(sourceFormat) == NormalizeFormat(SourceFormat) &&
-        NormalizeFormat(targetFormat) == NormalizeFormat(TargetFormat);
+        FileFormat.Matches(sourceFormat, SourceFormat) &&
+        FileFormat.Matches(targetFormat, TargetFormat);
 
     public static ConversionCapability Image(
         string sourceFormat,
@@ -54,18 +55,10 @@ public sealed record ConversionCapability(
     }
 
     public static string NormalizeFormat(string format) =>
-        format.Trim().ToLowerInvariant() switch
-        {
-            "jpeg" => "jpg",
-            var value when value.StartsWith("audio/") => NormalizeFormat(value["audio/".Length..]),
-            var value when value.StartsWith("image/") => NormalizeFormat(value["image/".Length..]),
-            var value when value.StartsWith("video/") => NormalizeFormat(value["video/".Length..]),
-            var value when value.StartsWith("application/") => NormalizeFormat(value["application/".Length..]),
-            _ => format.Trim().ToLowerInvariant()
-        };
+        FileFormat.Normalize(format);
 
     private static string ToDisplayFormat(string format) =>
-        NormalizeFormat(format).ToUpperInvariant();
+        FileFormat.ToDisplay(format);
 
     private static IReadOnlyList<PlatformId> DefaultPlatforms() =>
         [PlatformId.Android, PlatformId.iOS, PlatformId.MacOS, PlatformId.Windows, PlatformId.Linux];

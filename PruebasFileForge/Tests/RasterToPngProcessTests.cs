@@ -22,17 +22,16 @@ public sealed class RasterToPngProcessTests
             }
 
             var process = new RasterToPngProcess(
-                sourceFormat: "bmp",
                 processKey: "image/bmp->image/png",
-                settingsFactory: new SettingsFactory(),
+                settingsRegistry: TestHelpers.CreateSettingsRegistry(),
                 platformDetector: new TestPlatformDetector(PlatformId.Windows));
 
             var result = await process.ConvertAsync(new(inputPath, "png"));
 
             Assert.True(result.Success);
-            Assert.NotNull(result.OutputPath);
-            Assert.True(File.Exists(result.OutputPath!));
-            Assert.Equal(".png", Path.GetExtension(result.OutputPath!));
+            Assert.NotNull(result.PrimaryOutputPath);
+            Assert.True(File.Exists(result.PrimaryOutputPath!));
+            Assert.Equal(".png", Path.GetExtension(result.PrimaryOutputPath!));
         }
         finally
         {

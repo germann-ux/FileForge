@@ -15,35 +15,24 @@ namespace FileForge.infrastructure.Process.CrossPlatform;
 
 public sealed class RasterToPngProcess : IConversionProcess<JpgToPngSettingsDTO>
 {
-    private readonly string _sourceFormat;
-    private readonly ISettingsFactory _settingsFactory;
+    private readonly IConversionSettingsRegistry _settingsRegistry;
     private readonly IPlatformDetector _platformDetector;
 
     public RasterToPngProcess(
-        string sourceFormat,
         string processKey,
-        ISettingsFactory settingsFactory,
+        IConversionSettingsRegistry settingsRegistry,
         IPlatformDetector platformDetector)
     {
-        _sourceFormat = ConversionCapability.NormalizeFormat(sourceFormat);
         ProcessKey = processKey;
-        _settingsFactory = settingsFactory;
+        _settingsRegistry = settingsRegistry;
         _platformDetector = platformDetector;
     }
 
     public string ProcessKey { get; }
 
-    public bool CanHandle(string sourceFormat, string targetFormat) =>
-        ConversionCapability.NormalizeFormat(sourceFormat) == _sourceFormat &&
-        ConversionCapability.NormalizeFormat(targetFormat) == "png";
-
-    public JpgToPngSettingsDTO GetDefaults(PlatformId platform) => new();
-
-    public void Validate(JpgToPngSettingsDTO settings, PlatformId platform) => settings.Clamp();
-
     public async Task<ConversionResult> ConvertAsync(ConversionRequest request, CancellationToken ct = default)
     {
-        var settings = _settingsFactory.GetFor<JpgToPngSettingsDTO>(
+        var settings = _settingsRegistry.GetFor<JpgToPngSettingsDTO>(
             processKey: ProcessKey,
             platform: _platformDetector.Current,
             overrides: request.Overrides);
@@ -82,15 +71,15 @@ public sealed class RasterToPngProcess : IConversionProcess<JpgToPngSettingsDTO>
             };
 
             await image.SaveAsPngAsync(outPath, encoder, ct);
-            return new ConversionResult(true, outPath, null, "OK");
+            return ConversionResult.Successful(outPath, "OK");
         }
         catch (OperationCanceledException)
         {
-            return new(false, null, ErrorCodes.Unknown, "Operation canceled.");
+            return ConversionResult.Failure(ErrorCodes.Unknown, "Operation canceled.");
         }
         catch (Exception ex)
         {
-            return new(false, null, ErrorCodes.AdapterFailure, ex.Message);
+            return ConversionResult.Failure(ErrorCodes.AdapterFailure, ex.Message);
         }
     }
 

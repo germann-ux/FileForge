@@ -3,15 +3,15 @@ using FileForge.Core.Core.Settings.ImagesProcess;
 
 namespace FileForge.Tests;
 
-public class SettingsFactoryTests
+public class SettingsRegistryTests
 {
     [Fact]
-    public void Factory_LeeStubCorrectamente()
+    public void Registry_LeeStubCorrectamente()
     {
         var baseDir = AppContext.BaseDirectory;
-        var factory = new SettingsFactory(TestHelpers.StubResolver(baseDir));
+        var registry = TestHelpers.CreateSettingsRegistry(baseDir);
 
-        var settings = factory.GetFor<PngToJpgSettingsDTO>(
+        var settings = registry.GetFor<PngToJpgSettingsDTO>(
             "image/png->image/jpeg",
             PlatformId.Windows);
 

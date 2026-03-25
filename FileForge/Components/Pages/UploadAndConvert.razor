@@ -114,13 +114,9 @@
 
         if (res.Success)
         {
-            _lastOutputs = res.OutputPaths?.Count > 0
-                ? res.OutputPaths
-                : res.OutputPath is not null
-                    ? [res.OutputPath]
-                    : Array.Empty<string>();
+            _lastOutputs = res.OutputPaths;
 
-            _lastOutput = _lastOutputs.FirstOrDefault();
+            _lastOutput = res.PrimaryOutputPath;
             _status = _lastOutputs.Count > 1
                 ? $"Listo: {_lastOutputs.Count} archivos generados en {Path.GetDirectoryName(_lastOutputs[0])}"
                 : $"Listo: {Path.GetFileName(_lastOutput)}";

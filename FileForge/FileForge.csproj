@@ -46,15 +46,7 @@
 	</ItemGroup>
 	<!-- Solo Windows (evita NETSDK1136 en Android/iOS/Mac) -->
 	<ItemGroup Condition="'$(TargetFramework)' == 'net8.0-windows10.0.19041.0'">
-		<!-- PDF → Imágenes (rasterización) -->
-		<PackageReference Include="PdfiumViewer.Core" Version="1.0.4" />
-		<!-- DOCX ⇄ PDF + Imágenes ⇄ PDF -->
-		<PackageReference Include="Syncfusion.DocIO.Net.Core" Version="30.2.7" />
-		<PackageReference Include="Syncfusion.Pdf.Net.Core" Version="30.2.7" />
-		<!-- Multimedia (requiere ffmpeg nativo vía tu Locator) -->
-		<PackageReference Include="FFMpegCore" Version="5.2.0" />
-		<!-- Pro (HEIC/PSD/RAW/SVG). SI: se usara en V1 -->
-		<PackageReference Include="Magick.NET-Q8-AnyCPU" Version="14.9.1" />
+		<ProjectReference Include="..\\FileForge.Infrastructure.Windows\\FileForge.Infrastructure.Windows.csproj" />
 	</ItemGroup>
 	<!-- Carpetas -->
 	<ItemGroup>

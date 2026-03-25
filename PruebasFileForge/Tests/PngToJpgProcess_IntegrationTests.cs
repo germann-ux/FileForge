@@ -31,8 +31,8 @@ public class PngToJpgProcessIntegrationTests
     public async Task Convert_RespetaOverrides_Background_Resize_Strip()
     {
         var baseDir = AppContext.BaseDirectory;
-        var factory = new SettingsFactory(TestHelpers.StubResolver(baseDir));
-        var proc = new PngToJpgProcess(factory, new TestPlatformDetector(PlatformId.Windows));
+        var registry = TestHelpers.CreateSettingsRegistry(baseDir);
+        var proc = new PngToJpgProcess(registry, new TestPlatformDetector(PlatformId.Windows));
 
         var dir = TempDir();
         var input = MakeTransparentPng(dir, 800, 600);
@@ -50,12 +50,12 @@ public class PngToJpgProcessIntegrationTests
         var result = await proc.ConvertAsync(req);
 
         Assert.True(result.Success, result.Message);
-        Assert.NotNull(result.OutputPath);
-        Assert.True(File.Exists(result.OutputPath!));
+        Assert.NotNull(result.PrimaryOutputPath);
+        Assert.True(File.Exists(result.PrimaryOutputPath!));
 
-        using var outImg = await Image.LoadAsync<Rgba32>(result.OutputPath!);
+        using var outImg = await Image.LoadAsync<Rgba32>(result.PrimaryOutputPath!);
 
-        Assert.Equal(".jpg", Path.GetExtension(result.OutputPath!).ToLowerInvariant());
+        Assert.Equal(".jpg", Path.GetExtension(result.PrimaryOutputPath!).ToLowerInvariant());
 
         var maxSide = Math.Max(outImg.Width, outImg.Height);
         Assert.True(maxSide <= 256, $"maxSide={maxSide}");

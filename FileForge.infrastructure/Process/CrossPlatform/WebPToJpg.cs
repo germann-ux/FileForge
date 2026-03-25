@@ -19,25 +19,16 @@ namespace FileForge.infrastructure.Process.CrossPlatform
 {
     public sealed class WebPToJpg : IConversionProcess<WebPToJpgSettingsDTO>
     {
-        private readonly ISettingsFactory _settingsFactory;
+        private readonly IConversionSettingsRegistry _settingsRegistry;
         private readonly IPlatformDetector _platformDetector;
 
-        public WebPToJpg(ISettingsFactory settingsFactory, IPlatformDetector platformDetector)
+        public WebPToJpg(IConversionSettingsRegistry settingsRegistry, IPlatformDetector platformDetector)
         {
-            _settingsFactory = settingsFactory;
+            _settingsRegistry = settingsRegistry;
             _platformDetector = platformDetector;
         }
 
         public string ProcessKey => "image/webp->image/jpeg";
-
-        public bool CanHandle(string sourceFormat, string targetFormat) =>
-            sourceFormat.Equals("webp", StringComparison.OrdinalIgnoreCase) &&
-           (targetFormat.Equals("jpg", StringComparison.OrdinalIgnoreCase) ||
-            targetFormat.Equals("jpeg", StringComparison.OrdinalIgnoreCase));
-
-        public WebPToJpgSettingsDTO GetDefaults(PlatformId platform) => new();
-
-        public void Validate(WebPToJpgSettingsDTO settings, PlatformId platform) => settings.Clamp();
 
         // CONTRATO NO GENÉRICO
         public async Task<ConversionResult> ConvertAsync(
@@ -46,7 +37,7 @@ namespace FileForge.infrastructure.Process.CrossPlatform
         {
             var platform = _platformDetector.Current;
 
-            var settings = _settingsFactory.GetFor<WebPToJpgSettingsDTO>(
+            var settings = _settingsRegistry.GetFor<WebPToJpgSettingsDTO>(
                 processKey: ProcessKey,
                 platform: platform,
                 overrides: request.Overrides
@@ -101,15 +92,15 @@ namespace FileForge.infrastructure.Process.CrossPlatform
                     await background.SaveAsJpegAsync(outPath, encoder, ct);
                 }
 
-                return new ConversionResult(true, outPath, null, "OK");
+                return ConversionResult.Successful(outPath, "OK");
             }
             catch (OperationCanceledException)
             {
-                return new(false, null, ErrorCodes.Unknown, "Operation canceled.");
+                return ConversionResult.Failure(ErrorCodes.Unknown, "Operation canceled.");
             }
             catch (Exception ex)
             {
-                return new(false, null, ErrorCodes.AdapterFailure, ex.Message);
+                return ConversionResult.Failure(ErrorCodes.AdapterFailure, ex.Message);
             }
         }
 

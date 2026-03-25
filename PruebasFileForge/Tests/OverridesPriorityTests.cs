@@ -9,9 +9,9 @@ public class OverridesPriorityTests
     public void Overrides_PisanStub_Y_Clamp()
     {
         var baseDir = AppContext.BaseDirectory;
-        var factory = new SettingsFactory(TestHelpers.StubResolver(baseDir));
+        var registry = TestHelpers.CreateSettingsRegistry(baseDir);
 
-        var settings = factory.GetFor<PngToJpgSettingsDTO>(
+        var settings = registry.GetFor<PngToJpgSettingsDTO>(
             processKey: "image/png->image/jpeg",
             platform: PlatformId.Windows,
             overrides: new Dictionary<string, string>
