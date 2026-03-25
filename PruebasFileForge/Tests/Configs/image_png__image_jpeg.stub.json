@@ -1,9 +1,9 @@
-﻿{
+{
   "ProcessKey": "image/png->image/jpeg",
   "SchemaVersion": 1,
   "BackgroundColorHex": "#00FF00",
   "Quality": 75,
   "StripMetadata": false,
   "ResizeMaxPx": 512,
-  "Subsampling": "Y4M2"
+  "Subsampling": "Auto"
 }

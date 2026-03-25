@@ -83,6 +83,10 @@ flowchart TD
         FileStore["FileStore"]
         FormatProbe["FormatProbe"]
         Processes["Conversion Processes<br/>(PngToJpg, JpgToPng, etc.)"]
+        Catalog["ConversionCapabilityCatalog"]
+    end
+
+    subgraph App["App MAUI"]
         FileDialog["FileDialogService"]
     end
     
@@ -95,6 +99,7 @@ flowchart TD
     FileStore -.-> IFile
     FormatProbe -.-> IProbe
     Processes -.-> IProc
+    Catalog -.-> IProc
 ```
 
 ---
@@ -380,7 +385,7 @@ graph LR
 
 | Proceso | Archivo | Características |
 |---------|---------|-----------------|
-| [PngToJpgProcess](file:///c:/Users/unesp/source/repos/FileForge/FileForge.infrastructure/Process/CrossPlatform/PngToJpgProcess%20.cs) | `PngToJpgProcess .cs` | Composite de alpha sobre color de fondo, calidad configurable |
+| [PngToJpgProcess](file:///c:/Users/unesp/source/repos/FileForge/FileForge.infrastructure/Process/CrossPlatform/PngToJpgProcess.cs) | `PngToJpgProcess.cs` | Composite de alpha sobre color de fondo, calidad configurable |
 | [JpgToPngProcess](file:///c:/Users/unesp/source/repos/FileForge/FileForge.infrastructure/Process/CrossPlatform/JpgToPngProcess.cs) | `JpgToPngProcess.cs` | Nivel de compresión, reducción de paleta |
 | [JpgToWebP](file:///c:/Users/unesp/source/repos/FileForge/FileForge.infrastructure/Process/CrossPlatform/JpgToWebP.cs) | `JpgToWebP.cs` | Modo lossless/lossy, método de encoding (0-6) |
 | [PngToWebP](file:///c:/Users/unesp/source/repos/FileForge/FileForge.infrastructure/Process/CrossPlatform/PngToWebP.cs) | `PngToWebP.cs` | Similar a JpgToWebP |
@@ -412,6 +417,11 @@ public static IServiceCollection AddFileForgeConversion(this IServiceCollection 
     // Procesos de conversión disponibles
     services.AddSingleton<IConversionProcess, PngToJpgProcess>();
     services.AddSingleton<IConversionProcess, JpgToPngProcess>();
+    services.AddSingleton<IConversionProcess, PngToWebP>();
+    services.AddSingleton<IConversionProcess, JpgToWebP>();
+    services.AddSingleton<IConversionProcess, WebPToPng>();
+    services.AddSingleton<IConversionProcess, WebPToJpg>();
+    services.AddSingleton<IConversionCapabilityCatalog, ConversionCapabilityCatalog>();
 
     // Orquestador general de conversiones
     services.AddSingleton<IConversionOrchestrator, ConversionOrchestrator>();
@@ -472,7 +482,7 @@ FileForge/
 
 **Flujo de Usuario:**
 1. **Seleccionar archivo** → `FileDlg.PickToTempAsync()`
-2. **Elegir formato destino** (PNG, JPG, PDF, MP3, MP4)
+2. **Elegir formato destino** según las capacidades reales del archivo origen
 3. **Convertir** → `Orchestrator.RunAsync(request)`
 4. **Guardar como...** → `FileDlg.SaveAsAsync()`
 
@@ -492,6 +502,7 @@ FileForge/
 |------|---------|-------------|
 | `Convert_RespetaStub_Background_Resize_Strip` | [PngToJpgProcess_IntegrationTests.cs](file:///c:/Users/unesp/source/repos/FileForge/PruebasFileForge/Tests/PngToJpgProcess_IntegrationTests.cs) | Verifica que se respeten los settings de stub, resize y strip metadata |
 | `Overrides_PisanStub_Y_Clamp` | [OverridesPriorityTests.cs](file:///c:/Users/unesp/source/repos/FileForge/PruebasFileForge/Tests/OverridesPriorityTests.cs) | Verifica que overrides sobrescriban el stub y que Clamp() se aplique |
+| `GetTargetFormats_ForKnownSource_ReturnsExpectedTargets` | [ConversionCapabilityCatalogTests.cs](file:///c:/Users/unesp/source/repos/FileForge/PruebasFileForge/Tests/ConversionCapabilityCatalogTests.cs) | Verifica que el catálogo derive formatos destino desde los procesos registrados |
 
 ---
 
@@ -532,7 +543,7 @@ flowchart TB
         end
         
         subgraph Caps["Capabilities"]
-            Registry["CapabilitiesRegistry"]
+            Catalog["IConversionCapabilityCatalog"]
             Cap["ConversionCapability"]
         end
     end
@@ -605,7 +616,7 @@ flowchart TB
    - Definir `ProcessKey` (ej. `"image/bmp->image/png"`)
    - Implementar `CanHandle()` y `ConvertAsync()`
 3. **Registrar en DI** en `ServiceCollectionExtensions.cs`
-4. **Agregar opción en UI** en `UploadAndConvert.razor`
+4. La UI descubrirá la nueva capacidad automáticamente desde el catálogo si el formato origen coincide
 
 ### Agregar Soporte para Nueva Plataforma
 

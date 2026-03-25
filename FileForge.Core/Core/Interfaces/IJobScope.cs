@@ -15,5 +15,6 @@ namespace FileForge.Core.Core.Interfaces
         string InputPath { get; }                 // Copia o enlace al input dentro de WorkDir
         string SuggestOutputPath(string extensionOrName); // Sugerir ruta (en WorkDir) para escribir salida
         string FinalizeOutput(string producedPath);       // Mueve/renombra a carpeta destino definida por la app
+        IReadOnlyList<string> FinalizeOutputs(IEnumerable<string> producedPaths);
     }
 }

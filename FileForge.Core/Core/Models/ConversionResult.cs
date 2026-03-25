@@ -10,6 +10,7 @@ namespace FileForge.Core.Core.Models
         bool Success,
         string? OutputPath,
         string? ErrorCode = null,
-        string? Message = null
+        string? Message = null,
+        IReadOnlyList<string>? OutputPaths = null
         ); 
 }

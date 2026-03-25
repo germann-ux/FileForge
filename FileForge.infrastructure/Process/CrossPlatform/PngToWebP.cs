@@ -12,12 +12,7 @@ using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using ResizeMode = SixLabors.ImageSharp.Processing.ResizeMode;
 using Size = SixLabors.ImageSharp.Size;
-using Color = SixLabors.ImageSharp.Color;
 using Image = SixLabors.ImageSharp.Image;
-
-#if WINDOWS
-using ImageMagick;
-#endif
 
 namespace FileForge.infrastructure.Process.CrossPlatform
 {
@@ -68,50 +63,6 @@ namespace FileForge.infrastructure.Process.CrossPlatform
                 var fileNameNoExt = Path.GetFileNameWithoutExtension(request.InputPath);
                 var outPath = EnsureUniquePath(Path.Combine(workDir, $"{fileNameNoExt}.webp"));
 
-#if WINDOWS
-                // ============================
-                // DESKTOP: Magick.NET
-                // ============================
-
-                using (var image = new MagickImage(request.InputPath))
-                {
-                    // Resize
-                    if (settings.ResizeMaxPx is int max && max > 0)
-                    {
-                        var longest = Math.Max(image.Width, image.Height);
-                        if (longest > max)
-                        {
-                            double scale = (double)max / longest;
-                            int newW = (int)Math.Round(image.Width * scale);
-                            int newH = (int)Math.Round(image.Height * scale);
-                            image.Resize(newW, newH);
-                        }
-                    }
-
-                    if (settings.StripMetadata)
-                        image.Strip();
-
-                    image.Format = MagickFormat.WebP;
-
-                    if (settings.Lossless)
-                    {
-                        image.Settings.SetDefine(MagickFormat.WebP, "lossless", "true");
-                    }
-                    else
-                    {
-                        image.Quality = settings.Quality;
-                    }
-
-                    image.Settings.SetDefine(MagickFormat.WebP, "method", settings.Method.ToString());
-
-                    await Task.Run(() => image.Write(outPath), ct);
-                }
-
-#else
-                // ============================
-                // CROSS-PLATFORM: ImageSharp
-                // ============================
-
                 using var image = await Image.LoadAsync<Rgba32>(request.InputPath, ct);
 
                 if (settings.ResizeMaxPx is int max && max > 0)
@@ -139,8 +90,6 @@ namespace FileForge.infrastructure.Process.CrossPlatform
                 };
 
                 await image.SaveAsWebpAsync(outPath, encoder, ct);
-
-#endif
 
                 return new ConversionResult(true, outPath, null, "OK");
             }

@@ -15,10 +15,6 @@ using Size = SixLabors.ImageSharp.Size;
 using Color = SixLabors.ImageSharp.Color;
 using Image = SixLabors.ImageSharp.Image;
 
-#if WINDOWS
-using ImageMagick;
-#endif
-
 namespace FileForge.infrastructure.Process.CrossPlatform
 {
     public sealed class WebPToPng : IConversionProcess<WebPToPngSettingsDTO>
@@ -67,55 +63,6 @@ namespace FileForge.infrastructure.Process.CrossPlatform
                 var workDir = Path.GetDirectoryName(request.InputPath)!;
                 var fileNameNoExt = Path.GetFileNameWithoutExtension(request.InputPath);
                 var outPath = EnsureUniquePath(Path.Combine(workDir, $"{fileNameNoExt}.png"));
-
-#if WINDOWS
-                // ============================
-                // DESKTOP: MAGICK.NET
-                // ============================
-                using (var image = new MagickImage(request.InputPath))
-                {
-                    // Resize (si aplica)
-                    if (settings.ResizeMaxPx is int max && max > 0)
-                    {
-                        var longest = Math.Max(image.Width, image.Height);
-                        if (longest > max)
-                        {
-                            double scale = (double)max / longest;
-                            int newW = (int)Math.Round(image.Width * scale);
-                            int newH = (int)Math.Round(image.Height * scale);
-                            image.Resize(newW, newH);
-                        }
-                    }
-
-                    if (settings.StripMetadata)
-                        image.Strip();
-
-                    image.Format = MagickFormat.Png;
-                    image.Settings.Compression = (CompressionMethod)settings.CompressionLevel;
-
-                    if (!settings.PreserveAlpha)
-                    {
-                        // Si no se desea alpha → fondo blanco
-                        image.BackgroundColor = MagickColors.White;
-                        image.Alpha(AlphaOption.Remove);
-                    }
-
-                    if (settings.ReducePalette)
-                    {
-                        image.Quantize(new QuantizeSettings
-                        {
-                            Colors = 256,
-                            DitherMethod = DitherMethod.None
-                        });
-                    }
-
-                    await Task.Run(() => image.Write(outPath), ct);
-                }
-
-#else
-                // ============================
-                // CROSS-PLATFORM: IMAGESHARP
-                // ============================
                 using var image = await Image.LoadAsync<Rgba32>(request.InputPath, ct);
 
                 if (settings.ResizeMaxPx is int max && max > 0)
@@ -159,7 +106,6 @@ namespace FileForge.infrastructure.Process.CrossPlatform
 
                     await image.SaveAsPngAsync(outPath, encoder, ct);
                 }
-#endif
 
                 return new ConversionResult(true, outPath, null, "OK");
             }

@@ -17,14 +17,20 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\FileForge\FileForge.csproj" />
-	  <PackageReference Include="SixLabors.ImageSharp" Version="3.*" />
-	  <!-- Solo si vas a usar Fill/Draw, etc. -->
-	   <PackageReference Include="SixLabors.ImageSharp.Drawing" Version="2.1.7" /> 
+    <ProjectReference Include="..\FileForge.Core\FileForge.Core.csproj" />
+    <ProjectReference Include="..\FileForge.infrastructure\FileForge.infrastructure.csproj" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.*" />
+    <PackageReference Include="SixLabors.ImageSharp.Drawing" Version="2.1.7" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Tests\Configs\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

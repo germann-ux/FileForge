@@ -161,7 +161,7 @@ dotnet run --project FileForge
 
 ```bash
 # Ejecutar pruebas unitarias
-dotnet test
+dotnet test PruebasFileForge/PruebasFileForge.csproj
 ```
 
 ---
@@ -173,6 +173,7 @@ FileForge/
 ├── FileForge/                    # App MAUI Blazor
 │   ├── Components/Pages/         # Páginas Razor
 │   ├── Resources/                # Assets y herramientas
+│   ├── Services/                 # Servicios propios de la app MAUI
 │   └── Platforms/                # Código específico por plataforma
 ├── FileForge.Core/               # Capa de dominio
 │   ├── Core/Interfaces/          # Contratos
@@ -195,7 +196,7 @@ FileForge/
 1. Crear un DTO de settings en `FileForge.Core/Core/Settings/`
 2. Implementar `IConversionProcess<TSettings>` en `FileForge.infrastructure/Process/`
 3. Registrar el proceso en `ServiceCollectionExtensions.cs`
-4. Agregar opción en UI en `UploadAndConvert.razor`
+4. La UI descubrirá la nueva capacidad automáticamente desde el catálogo si el formato origen coincide
 
 ---
 

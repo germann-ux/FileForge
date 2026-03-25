@@ -20,6 +20,44 @@ public static class ServiceCollectionExtensions
         // Procesos de conversion disponibles
         services.AddSingleton<IConversionProcess, PngToJpgProcess>();
         services.AddSingleton<IConversionProcess, JpgToPngProcess>();
+        services.AddSingleton<IConversionProcess, PngToWebP>();
+        services.AddSingleton<IConversionProcess, JpgToWebP>();
+        services.AddSingleton<IConversionProcess, WebPToPng>();
+        services.AddSingleton<IConversionProcess, WebPToJpg>();
+        services.AddSingleton<IConversionProcess>(sp => new RasterToPngProcess(
+            sourceFormat: "bmp",
+            processKey: "image/bmp->image/png",
+            settingsFactory: sp.GetRequiredService<ISettingsFactory>(),
+            platformDetector: sp.GetRequiredService<IPlatformDetector>()));
+        services.AddSingleton<IConversionProcess>(sp => new RasterToJpgProcess(
+            sourceFormat: "bmp",
+            processKey: "image/bmp->image/jpeg",
+            settingsFactory: sp.GetRequiredService<ISettingsFactory>(),
+            platformDetector: sp.GetRequiredService<IPlatformDetector>()));
+        services.AddSingleton<IConversionProcess>(sp => new RasterToPngProcess(
+            sourceFormat: "gif",
+            processKey: "image/gif->image/png",
+            settingsFactory: sp.GetRequiredService<ISettingsFactory>(),
+            platformDetector: sp.GetRequiredService<IPlatformDetector>()));
+        services.AddSingleton<IConversionProcess>(sp => new RasterToJpgProcess(
+            sourceFormat: "gif",
+            processKey: "image/gif->image/jpeg",
+            settingsFactory: sp.GetRequiredService<ISettingsFactory>(),
+            platformDetector: sp.GetRequiredService<IPlatformDetector>()));
+        services.AddSingleton<IConversionProcess>(sp => new RasterToPngProcess(
+            sourceFormat: "tiff",
+            processKey: "image/tiff->image/png",
+            settingsFactory: sp.GetRequiredService<ISettingsFactory>(),
+            platformDetector: sp.GetRequiredService<IPlatformDetector>()));
+        services.AddSingleton<IConversionProcess>(sp => new RasterToJpgProcess(
+            sourceFormat: "tiff",
+            processKey: "image/tiff->image/jpeg",
+            settingsFactory: sp.GetRequiredService<ISettingsFactory>(),
+            platformDetector: sp.GetRequiredService<IPlatformDetector>()));
+
+        // Catalogo de capacidades derivado del runtime
+        services.AddSingleton<IConversionCapabilityCatalog, ConversionCapabilityCatalog>();
+        services.AddSingleton<IConversionProcessSelector, ConversionProcessSelector>();
 
         // Orquestador general de conversiones
         services.AddSingleton<IConversionOrchestrator, ConversionOrchestrator>();

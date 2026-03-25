@@ -8,16 +8,16 @@ namespace FileForge.infrastructure.Conversions;
 /// y devuelve un resultado estándar.
 public sealed class ConversionOrchestrator : IConversionOrchestrator
 {
-    private readonly IEnumerable<IConversionProcess> _processes;
+    private readonly IConversionProcessSelector _selector;
     private readonly IFileStore _fileStore;
     private readonly IFormatProbe _probe;
 
     public ConversionOrchestrator(
-        IEnumerable<IConversionProcess> processes,
+        IConversionProcessSelector selector,
         IFileStore fileStore,
         IFormatProbe probe)
     {
-        _processes = processes;
+        _selector = selector;
         _fileStore = fileStore;
         _probe = probe;
     }
@@ -32,7 +32,7 @@ public sealed class ConversionOrchestrator : IConversionOrchestrator
         var dstFormat = (request.TargetFormat ?? string.Empty).ToLowerInvariant();
 
         // Elegir el proceso compatible
-        var proc = _processes.FirstOrDefault(p => p.CanHandle(srcFormat, dstFormat));
+        var proc = _selector.Select(srcFormat, dstFormat);
         if (proc is null)
             return new(false, null, ErrorCodes.UnsupportedFormat, $"{srcFormat} → {dstFormat}");
 
@@ -47,12 +47,24 @@ public sealed class ConversionOrchestrator : IConversionOrchestrator
             // Ejecutar conversión
             var result = await proc.ConvertAsync(scopedReq, ct);
 
-            if (!result.Success || string.IsNullOrWhiteSpace(result.OutputPath))
+            var producedPaths = (result.OutputPaths ?? [])
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .ToArray();
+
+            if (producedPaths.Length == 0 && !string.IsNullOrWhiteSpace(result.OutputPath))
+                producedPaths = [result.OutputPath];
+
+            if (!result.Success || producedPaths.Length == 0)
                 return result with { ErrorCode = result.ErrorCode ?? ErrorCodes.AdapterFailure };
 
             // Mover/renombrar a salida final
-            var final = scope.FinalizeOutput(result.OutputPath);
-            return result with { OutputPath = final, Success = true };
+            var finalized = scope.FinalizeOutputs(producedPaths);
+            return result with
+            {
+                OutputPath = finalized.FirstOrDefault(),
+                OutputPaths = finalized,
+                Success = true
+            };
         }
         catch (OperationCanceledException)
         {
