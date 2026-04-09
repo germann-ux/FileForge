@@ -1,45 +1,50 @@
-# Project Guidelines
+# Guía del Proyecto
 
-## Scope
-- Use this workspace instruction file as the single always-on guidance file for the repository.
-- Use `FileForge.sln` as the default entry point for build and test tasks.
-- The active MAUI app is `FileForge/FileForge.csproj` (project inside the `FileForge/` folder).
-- A second root-level `FileForge.csproj` exists but is not part of `FileForge.sln`; do not switch to it unless the user explicitly asks.
+## Alcance
+- Usa este archivo como guía siempre activa y única para el repositorio.
+- Usa `FileForge.sln` como punto de entrada por defecto para compilar y probar.
+- La app MAUI activa es `FileForge/FileForge.csproj` (proyecto dentro de `FileForge/`).
+- Existe un `FileForge.csproj` en raíz que no pertenece a `FileForge.sln`; no cambiar a ese proyecto salvo petición explícita.
 
-## Architecture
-- Respect layer boundaries:
-  - `FileForge/` is MAUI Blazor UI and composition root.
-  - `FileForge.Core/` contains contracts, models, and settings abstractions.
-  - `FileForge.infrastructure/` contains implementations, conversion processes, and DI wiring.
-  - `PruebasFileForge/` contains tests.
-- Keep orchestration logic in `IConversionOrchestrator` implementations, not in UI pages.
-- Keep format detection in `IFormatProbe` implementations (magic numbers first, extension only fallback).
-- Run conversions inside `IJobScope` from `IFileStore` to preserve isolated temp work and controlled output finalization.
+## Arquitectura
+- Respeta los límites por capa:
+  - `FileForge/`: UI MAUI Blazor y composición de servicios.
+  - `FileForge.Core/`: contratos, capacidades, modelos y registro de settings.
+  - `FileForge.infrastructure/`: procesos y servicios core multiplataforma.
+  - `FileForge.Infrastructure.Windows/`: extensiones y procesos Windows-only.
+  - `PruebasFileForge/`: pruebas.
+- Mantén la orquestación en `IConversionOrchestrator`; no mover lógica de coordinación a páginas Razor.
+- El matching de conversiones se basa en `Capability`, `ProcessKey` y descriptor de ejecución/plataforma; evita comparaciones manuales por proceso.
+- Usa `IConversionSettingsRegistry` para resolver settings; evita activación implícita o cadenas ad-hoc.
+- `ConversionResult` usa `OutputPaths` como contrato canónico y `PrimaryOutputPath` solo como conveniencia.
 
-## Build and Test
-- Restore: `dotnet restore FileForge.sln`
-- Build: `dotnet build FileForge.sln -c Debug`
-- Test: `dotnet test PruebasFileForge/PruebasFileForge.csproj`
-- Run MAUI app on Windows: `dotnet build FileForge/FileForge.csproj -t:Run -f net8.0-windows10.0.19041.0`
+## Build y Test
+- Restaurar: `dotnet restore FileForge.sln`
+- Compilar: `dotnet build FileForge.sln -c Debug`
+- Probar: `dotnet test PruebasFileForge/PruebasFileForge.csproj`
+- Ejecutar app en Windows: `dotnet build FileForge/FileForge.csproj -t:Run -f net8.0-windows10.0.19041.0`
 
-## Conventions
-- Conversion capability is declared by each process through `ProcessKey` and `CanHandle(sourceFormat, targetFormat)`.
-- Add new conversion support by:
-  1. Creating/using a settings DTO in `FileForge.Core/Core/Settings/`.
-  2. Implementing `IConversionProcess` in `FileForge.infrastructure/Process/CrossPlatform/` (or platform-specific area when needed).
-  3. Registering the process in `FileForge.infrastructure/Conversions/ServiceCollectionExtensions.cs`.
-  4. Exposing it in UI (`FileForge/Components/Pages/UploadAndConvert.razor`) when user-facing.
-- Preserve the settings resolution chain in `SettingsFactory`: Defaults -> Stub JSON -> Runtime Overrides -> Clamp.
-- Prefer `sealed` records/classes for immutable models and concrete service/process implementations, consistent with existing code.
+## Convenciones
+- Declara una conversión mediante `ProcessKey` y el contrato de `IConversionProcess`.
+- Registra capacidades core en `AddFileForgeCoreConversions()` dentro de `FileForge.infrastructure/Conversions/ServiceCollectionExtensions.cs`.
+- Registra extensiones Windows en `AddFileForgeWindowsExtensions()` dentro de `FileForge.Infrastructure.Windows/ServiceCollectionExtensions.cs`.
+- En composición MAUI, usa `AddFileForgeCoreConversions()` y agrega `AddFileForgeWindowsExtensions()` solo bajo `#if WINDOWS`.
+- Para agregar una conversión nueva:
+  1. Crear/actualizar settings DTO en `FileForge.Core/Core/Settings/`.
+  2. Implementar `IConversionProcess` en `FileForge.infrastructure/Process/CrossPlatform/` o en `FileForge.Infrastructure.Windows/Processes/`.
+  3. Registrar proceso y descriptor de settings en los `ServiceCollectionExtensions` correspondientes.
+  4. Exponer la capacidad en UI si aplica.
+- Preferir `sealed` para implementaciones concretas y modelos inmutables, consistente con el proyecto.
 
-## Environment Pitfalls
-- Ensure MAUI workload is installed and aligned with SDK: `dotnet workload install maui` and update when needed.
-- Windows target is conditional in the app project and only available on Windows hosts.
-- Syncfusion license registration is configured in `FileForge/MauiProgram.cs` under `#if WINDOWS`; do not remove or expose secrets in logs.
-- FFmpeg-dependent features rely on discoverability via `FFMPEG_PATH` or system PATH.
+## Riesgos de Entorno
+- Verificar workload MAUI alineado al SDK: `dotnet workload install maui` y actualización si aplica.
+- El target Windows es condicional y solo compila/ejecuta en host Windows.
+- Funcionalidades FFmpeg dependen de `FFMPEG_PATH` o PATH del sistema.
+- Registro/licencia de Syncfusion se hace en extensión Windows; no exponer claves en logs o respuestas.
 
-## Documentation Map (Link, Do Not Duplicate)
-- Project overview and feature scope: `README.md`
-- Architecture details and flow: `Docs/arquitectura.md`
-- Setup and prerequisites: `Docs/guia.md`
-- Product concept and use cases: `Docs/concepto.md`
+## Mapa de Documentación (Enlazar, No Duplicar)
+- Visión general y alcance: `README.md`
+- Arquitectura por capas: `Docs/Arquitectura.md`
+- Arquitectura runtime y reglas de composición: `Docs/Arquitectura.Runtime.md`
+- Setup y prerequisitos: `Docs/guia.md`
+- Concepto y casos de uso: `Docs/concepto.md`
