@@ -15,32 +15,20 @@ using Size = SixLabors.ImageSharp.Size;
 using Color = SixLabors.ImageSharp.Color;
 using Image = SixLabors.ImageSharp.Image;
 
-#if WINDOWS
-using ImageMagick;
-#endif
-
 namespace FileForge.infrastructure.Process.CrossPlatform
 {
     public sealed class WebPToPng : IConversionProcess<WebPToPngSettingsDTO>
     {
-        private readonly ISettingsFactory _settingsFactory;
+        private readonly IConversionSettingsRegistry _settingsRegistry;
         private readonly IPlatformDetector _platformDetector;
 
-        public WebPToPng(ISettingsFactory settingsFactory, IPlatformDetector platformDetector)
+        public WebPToPng(IConversionSettingsRegistry settingsRegistry, IPlatformDetector platformDetector)
         {
-            _settingsFactory = settingsFactory;
+            _settingsRegistry = settingsRegistry;
             _platformDetector = platformDetector;
         }
 
         public string ProcessKey => "image/webp->image/png";
-
-        public bool CanHandle(string sourceFormat, string targetFormat) =>
-            sourceFormat.Equals("webp", StringComparison.OrdinalIgnoreCase) &&
-            targetFormat.Equals("png", StringComparison.OrdinalIgnoreCase);
-
-        public WebPToPngSettingsDTO GetDefaults(PlatformId platform) => new();
-
-        public void Validate(WebPToPngSettingsDTO settings, PlatformId platform) => settings.Clamp();
 
         public async Task<ConversionResult> ConvertAsync(
             ConversionRequest request,
@@ -48,7 +36,7 @@ namespace FileForge.infrastructure.Process.CrossPlatform
         {
             var platform = _platformDetector.Current;
 
-            var settings = _settingsFactory.GetFor<WebPToPngSettingsDTO>(
+            var settings = _settingsRegistry.GetFor<WebPToPngSettingsDTO>(
                 processKey: ProcessKey,
                 platform: platform,
                 overrides: request.Overrides
@@ -67,55 +55,6 @@ namespace FileForge.infrastructure.Process.CrossPlatform
                 var workDir = Path.GetDirectoryName(request.InputPath)!;
                 var fileNameNoExt = Path.GetFileNameWithoutExtension(request.InputPath);
                 var outPath = EnsureUniquePath(Path.Combine(workDir, $"{fileNameNoExt}.png"));
-
-#if WINDOWS
-                // ============================
-                // DESKTOP: MAGICK.NET
-                // ============================
-                using (var image = new MagickImage(request.InputPath))
-                {
-                    // Resize (si aplica)
-                    if (settings.ResizeMaxPx is int max && max > 0)
-                    {
-                        var longest = Math.Max(image.Width, image.Height);
-                        if (longest > max)
-                        {
-                            double scale = (double)max / longest;
-                            int newW = (int)Math.Round(image.Width * scale);
-                            int newH = (int)Math.Round(image.Height * scale);
-                            image.Resize(newW, newH);
-                        }
-                    }
-
-                    if (settings.StripMetadata)
-                        image.Strip();
-
-                    image.Format = MagickFormat.Png;
-                    image.Settings.Compression = (CompressionMethod)settings.CompressionLevel;
-
-                    if (!settings.PreserveAlpha)
-                    {
-                        // Si no se desea alpha → fondo blanco
-                        image.BackgroundColor = MagickColors.White;
-                        image.Alpha(AlphaOption.Remove);
-                    }
-
-                    if (settings.ReducePalette)
-                    {
-                        image.Quantize(new QuantizeSettings
-                        {
-                            Colors = 256,
-                            DitherMethod = DitherMethod.None
-                        });
-                    }
-
-                    await Task.Run(() => image.Write(outPath), ct);
-                }
-
-#else
-                // ============================
-                // CROSS-PLATFORM: IMAGESHARP
-                // ============================
                 using var image = await Image.LoadAsync<Rgba32>(request.InputPath, ct);
 
                 if (settings.ResizeMaxPx is int max && max > 0)
@@ -159,17 +98,16 @@ namespace FileForge.infrastructure.Process.CrossPlatform
 
                     await image.SaveAsPngAsync(outPath, encoder, ct);
                 }
-#endif
 
-                return new ConversionResult(true, outPath, null, "OK");
+                return ConversionResult.Successful(outPath, "OK");
             }
             catch (OperationCanceledException)
             {
-                return new(false, null, ErrorCodes.Unknown, "Operation canceled.");
+                return ConversionResult.Failure(ErrorCodes.Unknown, "Operation canceled.");
             }
             catch (Exception ex)
             {
-                return new(false, null, ErrorCodes.AdapterFailure, ex.Message);
+                return ConversionResult.Failure(ErrorCodes.AdapterFailure, ex.Message);
             }
         }
 

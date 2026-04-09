@@ -14,33 +14,20 @@ using ResizeMode = SixLabors.ImageSharp.Processing.ResizeMode;
 using Size = SixLabors.ImageSharp.Size;
 using Image = SixLabors.ImageSharp.Image;
 
-#if WINDOWS
-using ImageMagick;
-#endif
-
 namespace FileForge.infrastructure.Process.CrossPlatform
 {
     public sealed class JpgToWebP : IConversionProcess<JpgToWebPSettingsDTO>
     {
-        private readonly ISettingsFactory _settingsFactory;
+        private readonly IConversionSettingsRegistry _settingsRegistry;
         private readonly IPlatformDetector _platformDetector;
 
-        public JpgToWebP(ISettingsFactory settingsFactory, IPlatformDetector platformDetector)
+        public JpgToWebP(IConversionSettingsRegistry settingsRegistry, IPlatformDetector platformDetector)
         {
-            _settingsFactory = settingsFactory;
+            _settingsRegistry = settingsRegistry;
             _platformDetector = platformDetector;
         }
 
         public string ProcessKey => "image/jpeg->image/webp";
-
-        public bool CanHandle(string sourceFormat, string targetFormat) =>
-            (sourceFormat.Equals("jpg", StringComparison.OrdinalIgnoreCase) ||
-             sourceFormat.Equals("jpeg", StringComparison.OrdinalIgnoreCase)) &&
-             targetFormat.Equals("webp", StringComparison.OrdinalIgnoreCase);
-
-        public JpgToWebPSettingsDTO GetDefaults(PlatformId platform) => new();
-
-        public void Validate(JpgToWebPSettingsDTO settings, PlatformId platform) => settings.Clamp();
 
         public async Task<ConversionResult> ConvertAsync(
             ConversionRequest request,
@@ -48,7 +35,7 @@ namespace FileForge.infrastructure.Process.CrossPlatform
         {
             var platform = _platformDetector.Current;
 
-            var settings = _settingsFactory.GetFor<JpgToWebPSettingsDTO>(
+            var settings = _settingsRegistry.GetFor<JpgToWebPSettingsDTO>(
                 processKey: ProcessKey,
                 platform: platform,
                 overrides: request.Overrides
@@ -67,49 +54,6 @@ namespace FileForge.infrastructure.Process.CrossPlatform
                 var workDir = Path.GetDirectoryName(request.InputPath)!;
                 var fileNameNoExt = Path.GetFileNameWithoutExtension(request.InputPath);
                 var outPath = EnsureUniquePath(Path.Combine(workDir, $"{fileNameNoExt}.webp"));
-
-#if WINDOWS
-                // ============================
-                // DESKTOP: Magick.NET
-                // ============================
-                using (var image = new MagickImage(request.InputPath))
-                {
-                    // Resize opcional
-                    if (settings.ResizeMaxPx is int max && max > 0)
-                    {
-                        var longest = Math.Max(image.Width, image.Height);
-                        if (longest > max)
-                        {
-                            double scale = (double)max / longest;
-                            int newWidth = (int)Math.Round(image.Width * scale);
-                            int newHeight = (int)Math.Round(image.Height * scale);
-                            image.Resize(newWidth, newHeight);
-                        }
-                    }
-
-                    if (settings.StripMetadata)
-                        image.Strip();
-
-                    image.Format = MagickFormat.WebP;
-
-                    if (settings.Lossless)
-                    {
-                        image.Settings.SetDefine(MagickFormat.WebP, "lossless", "true");
-                    }
-                    else
-                    {
-                        image.Quality = settings.Quality;
-                    }
-
-                    // method 0–6 (velocidad/calidad)
-                    image.Settings.SetDefine(MagickFormat.WebP, "method", settings.Method.ToString());
-
-                    await Task.Run(() => image.Write(outPath), ct);
-                }
-#else
-                // ============================
-                // CROSS-PLATFORM: ImageSharp
-                // ============================
                 using var image = await Image.LoadAsync<Rgba32>(request.InputPath, ct);
 
                 if (settings.ResizeMaxPx is int max && max > 0)
@@ -139,17 +83,16 @@ namespace FileForge.infrastructure.Process.CrossPlatform
                 };
 
                 await image.SaveAsWebpAsync(outPath, encoder, ct);
-#endif
 
-                return new ConversionResult(true, outPath, null, "OK");
+                return ConversionResult.Successful(outPath, "OK");
             }
             catch (OperationCanceledException)
             {
-                return new(false, null, ErrorCodes.Unknown, "Operation canceled.");
+                return ConversionResult.Failure(ErrorCodes.Unknown, "Operation canceled.");
             }
             catch (Exception ex)
             {
-                return new(false, null, ErrorCodes.AdapterFailure, ex.Message);
+                return ConversionResult.Failure(ErrorCodes.AdapterFailure, ex.Message);
             }
         }
 

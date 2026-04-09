@@ -15,33 +15,20 @@ using Image = SixLabors.ImageSharp.Image;
 using ResizeMode = SixLabors.ImageSharp.Processing.ResizeMode;
 using Size = SixLabors.ImageSharp.Size;
 
-#if WINDOWS
-using ImageMagick;
-#endif
-
 namespace FileForge.infrastructure.Process.CrossPlatform
 {
     public sealed class WebPToJpg : IConversionProcess<WebPToJpgSettingsDTO>
     {
-        private readonly ISettingsFactory _settingsFactory;
+        private readonly IConversionSettingsRegistry _settingsRegistry;
         private readonly IPlatformDetector _platformDetector;
 
-        public WebPToJpg(ISettingsFactory settingsFactory, IPlatformDetector platformDetector)
+        public WebPToJpg(IConversionSettingsRegistry settingsRegistry, IPlatformDetector platformDetector)
         {
-            _settingsFactory = settingsFactory;
+            _settingsRegistry = settingsRegistry;
             _platformDetector = platformDetector;
         }
 
         public string ProcessKey => "image/webp->image/jpeg";
-
-        public bool CanHandle(string sourceFormat, string targetFormat) =>
-            sourceFormat.Equals("webp", StringComparison.OrdinalIgnoreCase) &&
-           (targetFormat.Equals("jpg", StringComparison.OrdinalIgnoreCase) ||
-            targetFormat.Equals("jpeg", StringComparison.OrdinalIgnoreCase));
-
-        public WebPToJpgSettingsDTO GetDefaults(PlatformId platform) => new();
-
-        public void Validate(WebPToJpgSettingsDTO settings, PlatformId platform) => settings.Clamp();
 
         // CONTRATO NO GENÉRICO
         public async Task<ConversionResult> ConvertAsync(
@@ -50,7 +37,7 @@ namespace FileForge.infrastructure.Process.CrossPlatform
         {
             var platform = _platformDetector.Current;
 
-            var settings = _settingsFactory.GetFor<WebPToJpgSettingsDTO>(
+            var settings = _settingsRegistry.GetFor<WebPToJpgSettingsDTO>(
                 processKey: ProcessKey,
                 platform: platform,
                 overrides: request.Overrides
@@ -69,58 +56,6 @@ namespace FileForge.infrastructure.Process.CrossPlatform
                 var workDir = Path.GetDirectoryName(request.InputPath)!;
                 var fileNameNoExt = Path.GetFileNameWithoutExtension(request.InputPath);
                 var outPath = EnsureUniquePath(Path.Combine(workDir, $"{fileNameNoExt}.jpg"));
-
-                #if WINDOWS
-                // --------- RUTA DESK: Magick.NET (máxima calidad / flexibilidad) ---------
-                using (var image = new MagickImage(request.InputPath))
-                {
-                    // Resize opcional
-                    if (settings.ResizeMaxPx is int max && max > 0)
-                    {
-                        var longest = Math.Max(image.Width, image.Height);
-                        if (longest > max)
-                        {
-                            double scale = (double)max / longest;
-                            int newWidth = (int)Math.Round(image.Width * scale);
-                            int newHeight = (int)Math.Round(image.Height * scale);
-                            image.Resize(newWidth, newHeight);
-                        }
-                    }
-
-                    // Color de fondo para transparencia
-                    var bg = ParseMagickColorOrDefault(settings.BackgroundColorHex, MagickColors.White);
-
-                    // Aplanar alpha sobre fondo
-                    image.BackgroundColor = bg;
-                    image.Alpha(AlphaOption.Remove); // compone y quita canal alpha
-
-                    // Strip metadata
-                    if (settings.StripMetadata)
-                    {
-                        image.Strip();
-                    }
-
-                    image.Format = MagickFormat.Jpeg;
-                    image.Quality = settings.Quality;
-
-                    // Subsampling JPEG (4:4:4, 4:2:2, 4:2:0)
-                    switch (settings.Subsampling)
-                    {
-                        case JpegSubsampling.Subsampling444:
-                            image.SetDefine(MagickFormat.Jpeg, "sampling-factor", "4:4:4");
-                            break;
-                        case JpegSubsampling.Subsampling422:
-                            image.SetDefine(MagickFormat.Jpeg, "sampling-factor", "4:2:2");
-                            break;
-                        default:
-                            image.SetDefine(MagickFormat.Jpeg, "sampling-factor", "4:2:0");
-                            break;
-                    }
-
-                    await Task.Run(() => image.Write(outPath), ct);
-                }
-                #else
-                // --------- RUTA CROSS-PLATFORM: ImageSharp ---------
                 using var image = await Image.LoadAsync<Rgba32>(request.InputPath, ct);
 
                 if (settings.ResizeMaxPx is int max && max > 0)
@@ -156,17 +91,16 @@ namespace FileForge.infrastructure.Process.CrossPlatform
 
                     await background.SaveAsJpegAsync(outPath, encoder, ct);
                 }
-                #endif
 
-                return new ConversionResult(true, outPath, null, "OK");
+                return ConversionResult.Successful(outPath, "OK");
             }
             catch (OperationCanceledException)
             {
-                return new(false, null, ErrorCodes.Unknown, "Operation canceled.");
+                return ConversionResult.Failure(ErrorCodes.Unknown, "Operation canceled.");
             }
             catch (Exception ex)
             {
-                return new(false, null, ErrorCodes.AdapterFailure, ex.Message);
+                return ConversionResult.Failure(ErrorCodes.AdapterFailure, ex.Message);
             }
         }
 
@@ -185,23 +119,6 @@ namespace FileForge.infrastructure.Process.CrossPlatform
                     return candidate;
             }
         }
-
-        #if WINDOWS
-        private static MagickColor ParseMagickColorOrDefault(string? hex, MagickColor fallback)
-        {
-            if (string.IsNullOrWhiteSpace(hex))
-                return fallback;
-
-            try
-            {
-                return new MagickColor(hex);
-            }
-            catch
-            {
-                return fallback;
-            }
-        }
-        #endif
 
         private static bool TryParseHexToColor(string hex, out Color color)
         {

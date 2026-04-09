@@ -11,8 +11,4 @@
     <Folder Include="Core\Settings\VideoProcess\" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Maui" Version="8.0.1" />
-  </ItemGroup>
-
 </Project>

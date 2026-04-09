@@ -16,11 +16,30 @@ public sealed class FormatProbe : IFormatProbe
         {
             using var fs = File.OpenRead(path);
             Span<byte> head = stackalloc byte[16];
-            fs.Read(head);
+            var bytesRead = fs.Read(head);
+            head = head[..bytesRead];
 
             // PDF: "%PDF"
             if (head.Length >= 4 && head[0] == (byte)'%' && head[1] == (byte)'P' && head[2] == (byte)'D' && head[3] == (byte)'F')
                 return "pdf";
+
+            // BMP: "BM"
+            if (head.Length >= 2 && head[0] == (byte)'B' && head[1] == (byte)'M')
+                return "bmp";
+
+            // GIF: "GIF87a" / "GIF89a"
+            if (head.Length >= 6)
+            {
+                var gifHeader = Encoding.ASCII.GetString(head.Slice(0, 6));
+                if (gifHeader is "GIF87a" or "GIF89a")
+                    return "gif";
+            }
+
+            // TIFF: II*\0 o MM\0*
+            if (head.Length >= 4 &&
+                ((head[0] == (byte)'I' && head[1] == (byte)'I' && head[2] == 0x2A && head[3] == 0x00) ||
+                 (head[0] == (byte)'M' && head[1] == (byte)'M' && head[2] == 0x00 && head[3] == 0x2A)))
+                return "tiff";
 
             // JPG: FF D8 FF
             if (head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF)
@@ -50,11 +69,12 @@ public sealed class FormatProbe : IFormatProbe
                 return "mp3";
 
             // MP4/MOV: "ftyp"
-            if (Encoding.ASCII.GetString(head.Slice(4, 4)) == "ftyp")
+            if (head.Length >= 12 && Encoding.ASCII.GetString(head.Slice(4, 4)) == "ftyp")
             {
                 var brand = Encoding.ASCII.GetString(head.Slice(8, 4));
                 // heurística simple
-                if (brand.Contains("qt")) return "mov";
+                if (brand.Contains("qt", StringComparison.OrdinalIgnoreCase)) return "mov";
+                if (brand.StartsWith("M4A", StringComparison.OrdinalIgnoreCase)) return "m4a";
                 return "mp4";
             }
 

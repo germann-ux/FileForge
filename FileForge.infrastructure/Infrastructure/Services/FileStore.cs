@@ -102,6 +102,9 @@ namespace FileForge.infrastructure.Infrastructure.Services
                 return dest;
             }
 
+            public IReadOnlyList<string> FinalizeOutputs(IEnumerable<string> producedPaths) =>
+                producedPaths.Select(FinalizeOutput).ToArray();
+
             public void Dispose() => TryDeleteDir();
             public ValueTask DisposeAsync() { TryDeleteDir(); return ValueTask.CompletedTask; }
 

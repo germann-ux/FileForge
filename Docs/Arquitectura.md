@@ -19,7 +19,7 @@ Principios guía:
 ## Flujo de procesamiento
 1. La UI invoca al orquestador con un `ConversionRequest`.
 2. El orquestador solicita a `FormatProbe` el formato real del archivo (magic numbers como fuente de verdad).
-3. Selecciona el proceso que declara compatibilidad con la combinación origen→destino solicitada.
+3. Selecciona el proceso que declara compatibilidad con la combinación origen->destino solicitada.
 4. Pide a `FileStore` un `JobScope`, que clona el input en una carpeta temporal aislada y define rutas de salida seguras.
 5. Ejecuta el proceso de conversión dentro del scope. Si la operación produce un archivo, el scope lo mueve a la ubicación final siguiendo políticas de renombrado y sobreescritura configuradas.
 6. Devuelve un `ConversionResult` con ruta final y códigos de error coherentes en caso de fallos.
@@ -28,7 +28,7 @@ Principios guía:
 - **ConversionOrchestrator**: núcleo de coordinación; asegura que ningún proceso opere fuera de un ámbito controlado y maneja excepciones para devolver resultados consistentes.
 - **FormatProbe**: detección de formato por magic numbers para evitar suposiciones basadas en extensión. Tabla actual: PDF (`%PDF`), JPG (`FF D8 FF`), PNG (`89 50 4E 47 0D 0A 1A 0A`), WebP (`RIFF....WEBP`), FLAC (`fLaC`), WAV (`RIFF....WAVE`), MP3 (`ID3` o `0xFFEx`), MP4/MOV (`ftyp`), DOCX (`PK`).
 - **FileStore / JobScope**: creación de carpetas temporales en `%TEMP%/FileForge/work/{jobId}/`, salida consolidada en `%DOCUMENTS%/FileForge/`, limpieza automática al finalizar el scope.
-- **Sistema de configuración**: `ISettingsFactory` aplica la cadena Defaults → Stub JSON → Overrides → Clamp, devolviendo configuraciones tipadas para cada `ProcessKey` y plataforma.
+- **Sistema de configuración**: `ISettingsFactory` aplica la cadena Defaults -> Stub JSON -> Overrides -> Clamp, devolviendo configuraciones tipadas para cada `ProcessKey` y plataforma.
 - **Detección de plataforma**: `RuntimePlatformDetector` mapea compilación condicional a `PlatformId` para decidir motores y configuraciones específicas.
 - **Localizador de herramientas externas**: `FfmpegLocator` prioriza variable `FFMPEG_PATH`, PATH del sistema y binarios embebidos, asegurando que procesos que dependan de FFmpeg encuentren el ejecutable.
 
@@ -43,12 +43,12 @@ Procesos implementados (imagenes):
 
 Motores empleados:
 - En todas las plataformas: ImageSharp para operaciones comunes de imagen.
-- Solo en Windows: Magick.NET para formatos avanzados y mejor calidad; FFmpeg y Syncfusion están listos para audio/video y DOCX↔PDF, pero las conversiones correspondientes aún no están habilitadas en el código actual.
+- Solo en Windows: Magick.NET para formatos avanzados y mejor calidad; FFmpeg y Syncfusion están listos para audio/video y DOCX<->PDF, pero las conversiones correspondientes aún no están habilitadas en el código actual.
 
 ## Diagramación de dependencias
-```
-UI (Blazor) ──> IConversionOrchestrator ──> [IFormatProbe, IFileStore, IConversionProcess*]
-                                     IConversionProcess* ──> SettingsFactory, PlatformDetector, motores de imagen/audio externos
+```text
+UI (Blazor) --> IConversionOrchestrator --> [IFormatProbe, IFileStore, IConversionProcess*]
+                                     IConversionProcess* --> SettingsFactory, PlatformDetector, motores de imagen/audio externos
 ```
 
 ## Extensibilidad
